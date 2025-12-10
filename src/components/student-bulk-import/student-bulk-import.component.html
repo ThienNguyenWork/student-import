@@ -1,0 +1,477 @@
+
+<div class="component">
+  <div class="bg-white p-6 rounded-2xl shadow-xl">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+      <div>
+        <h1 class="text-3xl font-bold text-gray-900">Danh sách học sinh</h1>
+        <p class="mt-1 text-gray-500">Chọn học sinh để cập nhật thông tin hàng loạt.</p>
+      </div>
+      <div class="flex items-center gap-4">
+        <button (click)="openBulkEditModal()" type="button" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300" [disabled]="selectedStudentCount() === 0">
+          Nhập nội dung hàng loạt
+        </button>
+        <button (click)="saveAll()" [disabled]="isSaving()" type="button" class="inline-flex items-center px-4 py-2 border rounded-md text-sm font-medium bg-green-600 text-white hover:bg-green-700 disabled:bg-green-300">
+          Lưu tất cả
+        </button>
+      </div>
+    </div>
+
+    @if (successMessage()) {
+      <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mb-4" role="alert">
+        <p>{{ successMessage() }}</p>
+      </div>
+    }
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full">
+        <thead>
+          <tr class="border-b border-gray-200">
+            <th class="p-4 text-left">
+              <input type="checkbox" [checked]="isAllSelected()" (change)="toggleSelectAll()" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+            </th>
+            <th class="px-4 py-3 text-left text-sm font-normal text-gray-600">HỌ VÀ TÊN</th>
+            <th class="px-4 py-3 text-left text-sm font-normal text-gray-600">NGÀY SINH</th>
+            <th class="px-4 py-3 text-left text-sm font-normal text-gray-600">GIỚI TÍNH</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-200">
+          @for (student of students(); track student.id) {
+            <tr>
+              <td class="p-4">
+                <input type="checkbox" [checked]="selectedStudentIds().has(student.id)" (change)="toggleStudentSelection(student.id)" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+              </td>
+              <td class="px-4 py-4 whitespace-nowrap text-sm font-normal text-gray-900">{{ student.fullName }}</td>
+              <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-600">{{ student.dob }}</td>
+              <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-600">{{ student.gender }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="px-6 py-10 text-center text-sm text-gray-500">Chưa có học sinh nào.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+
+  <!-- Final, Unified UI Bulk Edit Modal -->
+  @if(isBulkEditModalOpen()) {
+    <div class="fixed inset-0 z-20 overflow-y-auto bg-gray-500 bg-opacity-75">
+      <div class="flex items-center justify-center min-h-full p-4">
+        <div class="relative bg-white rounded-lg shadow-xl w-full max-w-7xl">
+            <div class="p-6">
+              <h3 class="text-2xl font-bold text-gray-900">Nhập hàng loạt cho {{ selectedStudentCount() }} học sinh</h3>
+              <p class="text-sm text-gray-500 mt-1">
+                Chọn một mục bên trái, sau đó nhập thông tin cho từng học sinh ở cột bên phải.
+              </p>
+            </div>
+            
+            <div class="border-t border-gray-200 flex" style="height: 70vh;">
+              <!-- Left Panel: Accordion Menu -->
+              <div class="w-4/12 border-r border-gray-300 p-6 flex flex-col">
+                <div class="overflow-y-auto -mr-6 pr-6">
+                  <!-- General Info Section -->
+                  <h3 class="text-2xl font-bold text-gray-900 text-center mb-4 flex-shrink-0">I. Các thông tin chung</h3>
+                  <div class="space-y-1">
+                    @for(section of sections; track section.id) {
+                      <div class="border-b border-gray-200 last:border-b-0">
+                        <button (click)="toggleSection(section.title)" class="w-full flex justify-between items-center p-3 rounded-md hover:bg-gray-100 focus:outline-none text-left">
+                           <span class="text-lg font-semibold text-gray-800">{{ section.title }}</span>
+                           <div class="flex items-center gap-x-3">
+                              @if (sectionCompletionStatus().has(section.title)) {
+                                @let isComplete = sectionCompletionStatus().get(section.title)!;
+                                <span class="px-2 py-0.5 text-xs font-medium rounded-full"
+                                      [class.bg-green-100]="isComplete"
+                                      [class.text-green-800]="isComplete"
+                                      [class.bg-red-100]="!isComplete"
+                                      [class.text-red-800]="!isComplete">
+                                  {{ isComplete ? 'Đã đủ dữ liệu' : 'Chưa đủ dữ liệu' }}
+                                </span>
+                              }
+                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-gray-500 transform transition-transform duration-200" [class.rotate-90]="openSections().has(section.title)">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                              </svg>
+                           </div>
+                        </button>
+                        @if (openSections().has(section.title)) {
+                          <div class="pl-4 pt-2 pb-2 mt-1 mb-2 border-l-2 border-indigo-200 ml-3 space-y-2">
+                             @if(section.subtitle) {
+                                <h5 class="text-sm font-semibold text-gray-500 px-3 pt-1">{{ section.subtitle }}</h5>
+                             }
+                             @if(section.title !== 'Tiêm chủng') {
+                                @for (fieldKey of section.keys; track fieldKey) {
+                                  @if (managedFieldsConfig[fieldKey]; as field) {
+                                    <div (click)="selectForAssignment(fieldKey)" 
+                                        class="p-3 rounded-md cursor-pointer border transition-colors bg-white flex justify-between items-center"
+                                        [class.bg-indigo-100]="activeAssignment()?.fieldKey === fieldKey && !isHealthSectionActive()" 
+                                        [class.border-indigo-500]="activeAssignment()?.fieldKey === fieldKey && !isHealthSectionActive()" 
+                                        [class.border-2]="activeAssignment()?.fieldKey === fieldKey && !isHealthSectionActive()" 
+                                        [class.border-gray-300]="activeAssignment()?.fieldKey !== fieldKey || isHealthSectionActive()" 
+                                        [class.hover:border-gray-400]="activeAssignment()?.fieldKey !== fieldKey || isHealthSectionActive()">
+                                      <span class="text-sm font-medium text-gray-800">{{ field.label }}</span>
+                                      @if(fieldCompletionStatus().has(fieldKey)) {
+                                        @let isComplete = fieldCompletionStatus().get(fieldKey)!;
+                                        <span class="px-2 py-0.5 text-xs font-medium rounded-full"
+                                              [class.bg-green-100]="isComplete"
+                                              [class.text-green-800]="isComplete"
+                                              [class.bg-red-100]="!isComplete"
+                                              [class.text-red-800]="!isComplete">
+                                          {{ isComplete ? 'Đã đủ' : 'Chưa đủ' }}
+                                        </span>
+                                      }
+                                    </div>
+                                  }
+                                }
+                              } @else {
+                                @for(vax of defaultVaccinationsList; track vax.name) {
+                                  <div (click)="selectForAssignment('vaccination', vax.name)" class="flex justify-between items-center p-3 rounded-md cursor-pointer border transition-colors bg-white" [class.bg-indigo-100]="activeAssignment()?.fieldKey === 'vaccination' && activeAssignment()?.value === vax.name && !isHealthSectionActive()" [class.border-indigo-500]="activeAssignment()?.fieldKey === 'vaccination' && activeAssignment()?.value === vax.name && !isHealthSectionActive()" [class.border-2]="activeAssignment()?.fieldKey === 'vaccination' && activeAssignment()?.value === vax.name && !isHealthSectionActive()" [class.border-gray-300]="activeAssignment()?.fieldKey !== 'vaccination' || activeAssignment()?.value !== vax.name || isHealthSectionActive()" [class.hover:border-gray-400]="activeAssignment()?.fieldKey !== 'vaccination' || activeAssignment()?.value !== vax.name || isHealthSectionActive()">
+                                      <span class="text-sm font-medium text-gray-800 truncate pr-2" title="{{vax.name}}">{{ vax.name }}</span>
+                                      @if(fieldCompletionStatus().has(vax.name)) {
+                                        @let isComplete = fieldCompletionStatus().get(vax.name)!;
+                                        <span class="px-2 py-0.5 text-xs font-medium rounded-full flex-shrink-0"
+                                              [class.bg-green-100]="isComplete"
+                                              [class.text-green-800]="isComplete"
+                                              [class.bg-red-100]="!isComplete"
+                                              [class.text-red-800]="!isComplete">
+                                          {{ isComplete ? 'Đã đủ' : 'Chưa đủ' }}
+                                        </span>
+                                      }
+                                  </div>
+                                }
+                              }
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                  
+                  <!-- Health Monitoring Section -->
+                  <h3 class="text-2xl font-bold text-gray-900 text-center mt-6 mb-4 flex-shrink-0">II. Theo dõi sức khỏe</h3>
+                  <div (click)="selectHealthSection()" class="w-full flex justify-between items-center p-3 rounded-md hover:bg-gray-100 focus:outline-none text-left cursor-pointer"
+                    [class.bg-indigo-100]="isHealthSectionActive()">
+                      <span class="text-lg font-semibold text-gray-800">Theo dõi sức khỏe</span>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-gray-500">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                      </svg>
+                  </div>
+
+                </div>
+              </div>
+
+              <!-- Right Panel: Dynamic UI based on selection type -->
+              <div class="w-8/12">
+                @if (!isHealthSectionActive()) {
+                  <div class="overflow-y-auto p-6 h-full">
+                    @if (activeAssignment(); as assignment) {
+                      <div>
+                        <h4 class="font-bold text-gray-800">Nhập giá trị cho:</h4>
+                        <p class="text-indigo-600 font-semibold truncate text-lg">
+                          {{ assignment.fieldKey === 'vaccination' ? assignment.value : managedFieldsConfig[assignment.fieldKey]?.label }}
+                        </p>
+                        
+                        <div class="mt-4 space-y-3 border-t border-gray-300 pt-4">
+                          @if(assignment.fieldKey === 'vaccination') {
+                            @for(student of bulkEditStudents(); track student.id) {
+                                @if(vaccinationMaps().get(assignment.value); as studentStatusMap) {
+                                    <div class="p-2 hover:bg-gray-50 rounded-md">
+                                        <p class="block text-sm font-medium text-gray-700 mb-2">{{student.fullName}}</p>
+                                        <fieldset class="flex gap-x-6">
+                                            <div class="flex items-center">
+                                                <input [name]="'vax-' + student.id" type="radio" [checked]="studentStatusMap.get(student.id) === VaccinationStatus.Yes" (change)="setVaccinationStatus(student.id, assignment.value, VaccinationStatus.Yes)" class="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                                <label class="ml-2 block text-sm text-gray-900">{{ VaccinationStatus.Yes }}</label>
+                                            </div>
+                                            <div class="flex items-center">
+                                                <input [name]="'vax-' + student.id" type="radio" [checked]="studentStatusMap.get(student.id) === VaccinationStatus.No" (change)="setVaccinationStatus(student.id, assignment.value, VaccinationStatus.No)" class="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                                <label class="ml-2 block text-sm text-gray-900">{{ VaccinationStatus.No }}</label>
+                                            </div>
+                                            <div class="flex items-center">
+                                                <input [name]="'vax-' + student.id" type="radio" [checked]="studentStatusMap.get(student.id) === VaccinationStatus.Unknown" (change)="setVaccinationStatus(student.id, assignment.value, VaccinationStatus.Unknown)" class="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                                <label class="ml-2 block text-sm text-gray-900">{{ VaccinationStatus.Unknown }}</label>
+                                            </div>
+                                        </fieldset>
+                                    </div>
+                                }
+                            }
+                          } @else if(managedFieldsConfig[assignment.fieldKey]; as field) {
+                            @switch (field.type) {
+                              @case ('single') {
+                                @for (student of bulkEditStudents(); track student.id) {
+                                    <div class="flex items-center gap-4 p-1 hover:bg-gray-50 rounded-md">
+                                        <label [for]="'student-input-' + student.id" class="text-sm font-medium text-gray-700 w-1/3 truncate">{{student.fullName}}</label>
+                                        <input [type]="field.inputType === 'number' ? 'number' : 'text'"
+                                              [name]="'student-input-' + student.id" 
+                                              [id]="'student-input-' + student.id"
+                                              [value]="getStudentValueAsString(student, assignment.fieldKey)"
+                                              (input)="updateStudentValue(student.id, assignment.fieldKey, $event)"
+                                              [min]="field.inputType === 'number' ? '1' : null"
+                                              [step]="field.inputType === 'number' ? '1' : null"
+                                              placeholder="Nhập giá trị..."
+                                              class="flex-1 block rounded-md border-gray-300 shadow-sm sm:text-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                }
+                              }
+                              @case ('multiple') {
+                                <p class="text-xs text-gray-500 mb-3 italic">Mẹo: Nhập nhiều giá trị cách nhau bằng dấu phẩy.</p>
+                                @for (student of bulkEditStudents(); track student.id) {
+                                    <div class="flex items-center gap-4 p-1 hover:bg-gray-50 rounded-md">
+                                        <label [for]="'student-input-' + student.id" class="text-sm font-medium text-gray-700 w-1/3 truncate">{{student.fullName}}</label>
+                                        <input type="text"
+                                              [name]="'student-input-' + student.id" 
+                                              [id]="'student-input-' + student.id"
+                                              [value]="getStudentValueAsString(student, assignment.fieldKey)"
+                                              (input)="updateStudentValue(student.id, assignment.fieldKey, $event)"
+                                              placeholder="Nhập giá trị..."
+                                              class="flex-1 block rounded-md border-gray-300 shadow-sm sm:text-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                }
+                              }
+                              @case ('medical-history-group') {
+                                @for (student of bulkEditStudents(); track student.id) {
+                                    <div class="p-3 mb-2 space-y-3 border-b border-gray-200 last:border-b-0 hover:bg-gray-50 rounded-md">
+                                        <p class="block text-sm font-medium text-gray-900">{{student.fullName}}</p>
+                                        
+                                        <fieldset class="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-2">
+                                            @for(medKey of medicalHistoryBooleanKeys; track medKey) {
+                                                @if(managedFieldsConfig[medKey]; as medField) {
+                                                    <div class="relative flex items-start">
+                                                        <div class="flex h-6 items-center">
+                                                            <input [id]="'med-' + student.id + '-' + medKey" [name]="'med-' + student.id + '-' + medKey" type="checkbox"
+                                                                [checked]="getStudentValueByPath(student, medField.path!)"
+                                                                (change)="updateStudentBooleanValue(student.id, medKey, $event)"
+                                                                class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                                        </div>
+                                                        <div class="ml-3 text-sm leading-6">
+                                                            <label [for]="'med-' + student.id + '-' + medKey" class="font-medium text-gray-900">{{ medField.label }}</label>
+                                                        </div>
+                                                    </div>
+                                                }
+                                            }
+                                        </fieldset>
+
+                                        @if(managedFieldsConfig['currentIllnessAndMedication']; as illnessField) {
+                                            <div>
+                                                <label [for]="'illness-' + student.id" class="block text-sm font-medium text-gray-700 mb-1">{{ illnessField.label }}</label>
+                                                <input type="text"
+                                                      [id]="'illness-' + student.id"
+                                                      [value]="getStudentValueAsString(student, 'currentIllnessAndMedication')"
+                                                      (input)="updateStudentValue(student.id, 'currentIllnessAndMedication', $event)"
+                                                      placeholder="Liệt kê bệnh và thuốc..."
+                                                      class="w-full block rounded-md border-gray-300 shadow-sm sm:text-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                              }
+                              @case ('boolean') {
+                                @for (student of bulkEditStudents(); track student.id) {
+                                    <div class="flex items-center gap-4 p-2 hover:bg-gray-50 rounded-md">
+                                        <label [for]="'student-bool-' + student.id" class="text-sm font-medium text-gray-700 flex-1 truncate">{{student.fullName}}</label>
+                                        <input type="checkbox"
+                                              [name]="'student-bool-' + student.id" 
+                                              [id]="'student-bool-' + student.id"
+                                              [checked]="getStudentValueByPath(student, field.path!)"
+                                              (change)="updateStudentBooleanValue(student.id, assignment.fieldKey, $event)"
+                                              class="h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                    </div>
+                                }
+                              }
+                              @case ('radio') {
+                                @for (student of bulkEditStudents(); track student.id) {
+                                    <div class="p-2 hover:bg-gray-50 rounded-md">
+                                        <p class="block text-sm font-medium text-gray-700 mb-2">{{student.fullName}}</p>
+                                        <fieldset class="flex gap-x-6">
+                                          @for(option of field.options; track option.value) {
+                                            <div class="flex items-center">
+                                                <input [name]="'radio-' + student.id" type="radio" 
+                                                      [checked]="getStudentValueByPath(student, field.path!) === option.value" 
+                                                      (change)="updateStudentRadioValue(student.id, assignment.fieldKey, option.value)" 
+                                                      class="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                                <label class="ml-2 block text-sm text-gray-900">{{ option.label }}</label>
+                                            </div>
+                                          }
+                                        </fieldset>
+                                    </div>
+                                }
+                              }
+                              @case ('checkbox-group') {
+                                @for (student of bulkEditStudents(); track student.id) {
+                                    <div class="p-2 hover:bg-gray-50 rounded-md">
+                                        <p class="block text-sm font-medium text-gray-700 mb-2">{{student.fullName}}</p>
+                                        <fieldset class="flex flex-wrap gap-x-6 gap-y-2">
+                                          @for(option of field.options; track option.value) {
+                                            <div class="flex items-center">
+                                                <input [name]="'cb-group-' + student.id + '-' + option.value" type="checkbox" 
+                                                      [id]="'cb-group-id-' + student.id + '-' + option.value"
+                                                      [checked]="isCheckboxGroupChecked(student, field, option.value)" 
+                                                      (change)="updateStudentCheckboxGroupValue(student.id, assignment.fieldKey, option.value, $event)"
+                                                      class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                                <label [for]="'cb-group-id-' + student.id + '-' + option.value" class="ml-2 block text-sm text-gray-900">{{ option.label }}</label>
+                                            </div>
+                                          }
+                                        </fieldset>
+                                    </div>
+                                }
+                              }
+                            }
+                          }
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="flex items-center justify-center h-full">
+                        <div class="text-center">
+                          <svg class="mx-auto h-12 w-12 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                          </svg>
+                          <h3 class="mt-2 text-sm font-medium text-gray-900">Chọn một mục</h3>
+                          <p class="mt-1 text-sm text-gray-500">Chọn một mục dữ liệu ở cột bên trái để bắt đầu nhập liệu.</p>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <!-- Health Monitoring UI -->
+                  <div class="flex h-full">
+                    <div class="w-1/3 border-r border-gray-200 overflow-y-auto">
+                       <ul class="p-2">
+                         @for(student of bulkEditStudents(); track student.id) {
+                            <li (click)="selectHealthStudent(student.id)" 
+                                class="p-3 rounded-md cursor-pointer text-sm font-medium"
+                                [class.bg-indigo-100]="activeHealthStudentId() === student.id"
+                                [class.text-indigo-800]="activeHealthStudentId() === student.id"
+                                [class.text-gray-700]="activeHealthStudentId() !== student.id"
+                                [class.hover:bg-gray-100]="activeHealthStudentId() !== student.id">
+                                {{ student.fullName }}
+                            </li>
+                         }
+                       </ul>
+                    </div>
+                    <div class="w-2/3 overflow-y-auto">
+                        @if(activeHealthStudent(); as student) {
+                            @if(activeCheckup(); as currentCheckup) {
+                               <div class="p-6 space-y-8">
+                                    <!-- Section 1: Physical Fitness Tracking -->
+                                    <div class="border border-gray-200 rounded-lg p-4">
+                                        <h2 class="text-xl font-bold text-gray-800 mb-4">1. Theo dõi thể lực</h2>
+                                        <div class="flex items-center space-x-4 mb-6">
+                                            @for (checkup of student.healthCheckups; track checkup.id) {
+                                            <button (click)="activeCheckupTab.set(checkup.id)" class="px-4 py-1.5 text-sm font-semibold rounded-lg focus:outline-none transition-colors" 
+                                                [class.bg-teal-500]="activeCheckupTab() === checkup.id" [class.text-white]="activeCheckupTab() === checkup.id" 
+                                                [class.text-gray-600]="activeCheckupTab() !== checkup.id" [class.hover:bg-gray-100]="activeCheckupTab() !== checkup.id"
+                                                [class.bg-gray-50]="activeCheckupTab() !== checkup.id">
+                                                LẦN {{ checkup.id }}
+                                            </button>
+                                            }
+                                        </div>
+                                        
+                                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-x-8">
+                                            <!-- Left Column -->
+                                            <div class="lg:col-span-1 space-y-6">
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-1">Ngày Tháng Năm:</label>
+                                                    <div class="relative">
+                                                        <input type="date" [value]="currentCheckup.date" (change)="updateCheckupField($event, 'date', currentCheckup.id)" class="w-full pl-3 pr-10 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                                                            <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm10 5H4v8h12V7z" clip-rule="evenodd" /></svg>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="w-full h-32 bg-gray-100 rounded-md flex items-center justify-center">
+                                                    <span class="text-gray-400 text-sm"></span>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-1">Người thực hiện:</label>
+                                                    <div class="relative">
+                                                        <textarea [value]="currentCheckup.examiner" (input)="updateCheckupField($event, 'examiner', currentCheckup.id)" rows="4" maxlength="200" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"></textarea>
+                                                        <div class="absolute bottom-2 right-2 text-xs text-gray-400">{{currentCheckup.examiner.length}} / 200</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Right Column -->
+                                            <div class="lg:col-span-2 space-y-5">
+                                                <fieldset>
+                                                    <legend class="text-md font-semibold text-gray-900">Thể lực</legend>
+                                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
+                                                        <div><label class="block text-sm font-medium text-gray-700">Chiều cao (cm)</label><input type="number" [value]="currentCheckup.heightCm ?? ''" (input)="updateCheckupField($event, 'heightCm', currentCheckup.id)" class="mt-1 w-full p-2 border border-gray-300 rounded-md shadow-sm sm:text-sm"></div>
+                                                        <div><label class="block text-sm font-medium text-gray-700">Cân nặng (kg)</label><input type="number" [value]="currentCheckup.weightKg ?? ''" (input)="updateCheckupField($event, 'weightKg', currentCheckup.id)" class="mt-1 w-full p-2 border border-gray-300 rounded-md shadow-sm sm:text-sm"></div>
+                                                        <div><label class="block text-sm font-medium text-gray-700">BMI</label><input type="text" [value]="activeBmi() ?? ''" disabled class="mt-1 w-full p-2 border bg-gray-200 rounded-md shadow-sm sm:text-sm cursor-not-allowed"></div>
+                                                    </div>
+                                                </fieldset>
+                                                <fieldset>
+                                                    <legend class="text-md font-semibold text-gray-900">Tình trạng dinh dưỡng (DD):</legend>
+                                                    <div class="mt-2 grid grid-cols-2 gap-x-6 gap-y-2">
+                                                        @for(status of nutritionalStatusOptions; track status) {
+                                                            <div class="flex items-center"><input type="radio" [id]="'status-' + currentCheckup.id + '-' + status" [name]="'nutritionalStatus-' + currentCheckup.id" [value]="status" [checked]="currentCheckup.nutritionalStatus === status" (change)="updateCheckupField($event, 'nutritionalStatus', currentCheckup.id)" class="h-4 w-4 text-indigo-600 border-gray-300 focus:ring-indigo-500"><label [for]="'status-' + currentCheckup.id + '-' + status" class="ml-3 block text-sm font-medium text-gray-700">{{ status }}</label></div>
+                                                        }
+                                                    </div>
+                                                </fieldset>
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                                    <fieldset><legend class="text-md font-semibold text-gray-900">Huyết áp</legend><div class="mt-2 flex items-center gap-2"><input type="number" [value]="currentCheckup.bloodPressureSystolic ?? ''" (input)="updateCheckupField($event, 'bloodPressureSystolic', currentCheckup.id)" class="w-full p-2 border border-gray-300 rounded-md sm:text-sm"><span class="text-gray-500">/</span><input type="number" [value]="currentCheckup.bloodPressureDiastolic ?? ''" (input)="updateCheckupField($event, 'bloodPressureDiastolic', currentCheckup.id)" class="w-full p-2 border border-gray-300 rounded-md sm:text-sm"><span class="text-gray-500">mmHg</span></div></fieldset>
+                                                    <fieldset><legend class="text-md font-semibold text-gray-900">Nhịp tim</legend><div class="mt-2"><input type="number" [value]="currentCheckup.heartRate ?? ''" (input)="updateCheckupField($event, 'heartRate', currentCheckup.id)" class="w-full p-2 border border-gray-300 rounded-md sm:text-sm"></div></fieldset>
+                                                </div>
+                                                <fieldset>
+                                                    <legend class="text-md font-semibold text-gray-900">Thị lực</legend>
+                                                    <div class="mt-2 space-y-2">
+                                                        <div class="flex items-center gap-4"><span class="w-28 text-sm font-medium text-gray-700">- Không kính</span><div class="flex-1 flex items-center gap-2"><label class="text-sm">Mắt phải</label><input type="number" [value]="currentCheckup.visionWithoutGlasses.right ?? ''" (input)="updateVisionField($event, currentCheckup.id, 'Without', 'right')" class="w-full p-2 border border-gray-300 rounded-md sm:text-sm"><span class="text-gray-500">/10</span></div><div class="flex-1 flex items-center gap-2"><label class="text-sm">Mắt trái</label><input type="number" [value]="currentCheckup.visionWithoutGlasses.left ?? ''" (input)="updateVisionField($event, currentCheckup.id, 'Without', 'left')" class="w-full p-2 border border-gray-300 rounded-md sm:text-sm"><span class="text-gray-500">/10</span></div></div>
+                                                        <div class="flex items-center gap-4"><span class="w-28 text-sm font-medium text-gray-700">- Có kính</span><div class="flex-1 flex items-center gap-2"><label class="text-sm">Mắt phải</label><input type="number" [value]="currentCheckup.visionWithGlasses.right ?? ''" (input)="updateVisionField($event, currentCheckup.id, 'With', 'right')" class="w-full p-2 border border-gray-300 rounded-md sm:text-sm"><span class="text-gray-500">/10</span></div><div class="flex-1 flex items-center gap-2"><label class="text-sm">Mắt trái</label><input type="number" [value]="currentCheckup.visionWithGlasses.left ?? ''" (input)="updateVisionField($event, currentCheckup.id, 'With', 'left')" class="w-full p-2 border border-gray-300 rounded-md sm:text-sm"><span class="text-gray-500">/10</span></div></div>
+                                                    </div>
+                                                </fieldset>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Section 2: Abnormal Health -->
+                                    <div>
+                                        <h2 class="text-xl font-bold text-gray-800 mb-4">2. Theo dõi diễn biến bất thường về sức khỏe</h2>
+                                        <div class="overflow-x-auto">
+                                            <div class="min-w-full border-collapse border border-gray-300">
+                                                <!-- Header -->
+                                                <div class="grid grid-cols-[150px_1fr_1fr_1fr_1fr] bg-gray-50 text-left text-sm font-semibold text-gray-600">
+                                                    <div class="p-3 border-b border-r border-gray-300">Thời gian</div>
+                                                    <div class="p-3 border-b border-r border-gray-300">Chẩn đoán ban đầu</div>
+                                                    <div class="p-3 border-b border-r border-gray-300">Xử trí tại trường (ghi nội dung xử trí)</div>
+                                                    <div class="p-3 border-b border-r border-gray-300">Chuyển đến (ghi nơi chuyển đến)</div>
+                                                    <div class="p-3 border-b border-gray-300">Ghi chú</div>
+                                                </div>
+                                                <!-- Rows -->
+                                                @for (incident of student.healthIncidents; track incident.id) {
+                                                <div class="grid grid-cols-[150px_1fr_1fr_1fr_1fr] border-b border-gray-300 last:border-b-0">
+                                                    <div class="p-1 border-r"><input type="date" [value]="incident.time" (change)="updateIncidentField($event, incident.id, 'time')" class="w-full h-full p-2 border-0 rounded-md focus:ring-1 focus:ring-indigo-500"></div>
+                                                    <div class="p-1 border-r"><textarea [value]="incident.initialDiagnosis" (input)="updateIncidentField($event, incident.id, 'initialDiagnosis')" class="w-full h-full p-2 border-0 rounded-md resize-none focus:ring-1 focus:ring-indigo-500"></textarea></div>
+                                                    <div class="p-1 border-r"><textarea [value]="incident.treatment" (input)="updateIncidentField($event, incident.id, 'treatment')" class="w-full h-full p-2 border-0 rounded-md resize-none focus:ring-1 focus:ring-indigo-500"></textarea></div>
+                                                    <div class="p-1 border-r"><textarea [value]="incident.transferLocation" (input)="updateIncidentField($event, incident.id, 'transferLocation')" class="w-full h-full p-2 border-0 rounded-md resize-none focus:ring-1 focus:ring-indigo-500"></textarea></div>
+                                                    <div class="p-1"><textarea [value]="incident.notes" (input)="updateIncidentField($event, incident.id, 'notes')" class="w-full h-full p-2 border-0 rounded-md resize-none focus:ring-1 focus:ring-indigo-500"></textarea></div>
+                                                </div>
+                                                }
+                                            </div>
+                                        </div>
+                                        <div class="mt-4 flex items-center space-x-3">
+                                            <button (click)="addIncident()" class="px-4 py-2 bg-blue-600 text-white font-semibold text-sm rounded-lg shadow-md hover:bg-blue-700">+ Thêm dòng</button>
+                                            @if(student.healthIncidents.length > 1) {
+                                                <button (click)="removeIncident(student.healthIncidents[student.healthIncidents.length - 1].id)" class="px-4 py-2 bg-red-600 text-white font-semibold text-sm rounded-lg shadow-md hover:bg-red-700">Xóa dòng cuối</button>
+                                            }
+                                        </div>
+                                    </div>
+                               </div>
+                            }
+                        } @else {
+                             <div class="flex items-center justify-center h-full">
+                                <p class="text-gray-500">Không có học sinh nào được chọn.</p>
+                             </div>
+                        }
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <div class="bg-gray-50 px-6 py-4 flex justify-end gap-3 rounded-b-lg">
+              <button (click)="closeBulkEditModal()" type="button" class="px-4 py-2 bg-white border rounded-md text-sm font-medium hover:bg-gray-50">Hủy</button>
+              <button (click)="applyBulkEdit()" type="button" class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700">Áp dụng</button>
+            </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

@@ -1,0 +1,5 @@
+{
+  "name": "Student Bulk Import",
+  "description": "An application to quickly import student data in bulk using a spreadsheet-like interface or by extracting information from scanned forms using AI.",
+  "requestFramePermissions": []
+}
